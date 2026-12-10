@@ -108,6 +108,30 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
   }
 
 
+  /**
+   * Cria a Avaliação Final da turma.
+   *
+   * A coluna "Avaliação Final" aparece em toda turma, mas ela só tem campo
+   * para digitar se a turma tiver uma atividade de bimestre 3 cadastrada — e
+   * essa atividade é por turma, não global. Quem criou a AF em duas turmas
+   * via a coluna vazia nas outras e lia como campo bloqueado, sem nada na
+   * tela dizendo que faltava criar a atividade ali também.
+   */
+  const handleCreateAf = async () => {
+    setIsSaving(true)
+    const formData = new FormData()
+    formData.append('classId', classData.id)
+    formData.append('name', 'AF')
+    formData.append('weight', '10')
+    formData.append('bimester', '3')
+
+    const result = await createActivityAction(formData)
+    setIsSaving(false)
+    if (!result.success) {
+      alert(result.message)
+    }
+  }
+
   const handleCreateActivity = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const formData = new FormData(e.currentTarget)
@@ -380,8 +404,18 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
               <th style={{ padding: '12px', textAlign: 'center', color: '#fff', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>Média B2</th>
 
               {afActivities.length === 0 ? (
-                <th style={{ padding: '12px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: '500', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>
-                   -
+                <th data-testid="af-ausente" style={{ padding: '12px', textAlign: 'center', color: 'var(--text-secondary)', fontWeight: '500', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>
+                  <div style={{ fontSize: '0.75rem', marginBottom: '6px' }}>
+                    Esta turma ainda não tem AF
+                  </div>
+                  <button
+                    onClick={handleCreateAf}
+                    disabled={isSaving}
+                    style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '4px', padding: '4px 8px', fontSize: '0.7rem', cursor: isSaving ? 'wait' : 'pointer' }}
+                    title="Cria a atividade de Avaliação Final (peso 10) nesta turma e libera o campo de nota"
+                  >
+                    {isSaving ? 'Criando...' : 'Criar AF'}
+                  </button>
                 </th>
               ) : (
                 afActivities.map((act) => (
@@ -485,7 +519,10 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
 
                   {/* AF */}
                   {afActivities.length === 0 ? (
-                    <td style={{ padding: '12px', textAlign: 'center', borderRight: '1px solid var(--surface-border)', color: 'var(--text-secondary)' }}>
+                    <td
+                      style={{ padding: '12px', textAlign: 'center', borderRight: '1px solid var(--surface-border)', color: 'var(--text-secondary)' }}
+                      title='Sem AF cadastrada nesta turma — use "Criar AF" no cabeçalho da coluna'
+                    >
                        -
                     </td>
                   ) : (
