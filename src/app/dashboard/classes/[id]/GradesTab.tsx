@@ -103,6 +103,9 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
       b1Avg: r.b1Avg.toFixed(1),
       b2Avg: r.b2Avg.toFixed(1),
       afAvg: r.afAvg !== null ? r.afAvg.toFixed(1) : null,
+      // Duas casas: é o valor que vai ser copiado para o sistema da Unifran, e
+      // arredondar para uma casa mudaria a nota (7,5 com peso 3 = 2,25).
+      afAvgComPeso: r.afAvg !== null ? r.afAvg.toFixed(2) : null,
       final: r.final.toFixed(1),
     }
   }
@@ -346,7 +349,7 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
                 2º Bimestre
               </th>
               
-              <th colSpan={afActivities.length > 0 ? afActivities.length : 1} className="head-af" style={{ padding: '8px', textAlign: 'center', color: '#f59e0b', fontWeight: 'bold', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>
+              <th colSpan={afActivities.length + 1} className="head-af" style={{ padding: '8px', textAlign: 'center', color: '#f59e0b', fontWeight: 'bold', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>
                 Avaliação Final
               </th>
               
@@ -395,6 +398,17 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
                   </th>
                 ))
               )}
+
+              {/*
+                Coluna só de leitura: a nota da AF com o peso já aplicado, que é
+                o valor que a secretaria pede lançado no sistema da Unifran.
+                Não entra em cálculo nenhum — a Média Final continua vindo de
+                calculateGrades(), igual a antes.
+              */}
+              <th style={{ padding: '12px', textAlign: 'center', color: '#f59e0b', fontWeight: '500', borderBottom: '1px solid var(--surface-border)', borderRight: '1px solid var(--surface-border)' }}>
+                <div>Média AF</div>
+                <div style={{ fontSize: '0.7rem', opacity: 0.8, fontWeight: 400 }}>com peso</div>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -501,6 +515,11 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
                       </td>
                     ))
                   )}
+
+                  {/* Média AF: a nota da AF já com o peso, apenas para leitura. */}
+                  <td style={{ padding: '12px', textAlign: 'center', fontWeight: 'bold', color: '#f59e0b', borderRight: '1px solid var(--surface-border)' }}>
+                    {avgs.afAvgComPeso ?? '-'}
+                  </td>
 
                   {/* Final */}
                   <td style={{ padding: '12px 20px', textAlign: 'center' }}>
