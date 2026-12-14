@@ -12,6 +12,7 @@ import {
   standingLabel,
   isPassing,
   isValidGradeValue,
+  needsFinalExam,
   parseGradeInput,
   type GradeEntry,
   type GradedActivity,
@@ -34,6 +35,26 @@ const comAf: GradedActivity[] = [
 function notas(valores: Record<string, number>): GradeEntry[] {
   return Object.entries(valores).map(([activityId, value]) => ({ activityId, value }))
 }
+
+describe('needsFinalExam', () => {
+  it('aluno abaixo da média precisa de AF', () => {
+    const abaixo = notas({ 'b1-prova': 4, 'b1-trab': 4, 'b2-prova': 6, 'b2-trab': 6 })
+    expect(needsFinalExam(comAf, abaixo, 'AVERAGE')).toBe(true)
+  })
+
+  it('aluno que já está na média não precisa de AF', () => {
+    const aprovado = notas({ 'b1-prova': 8, 'b1-trab': 8, 'b2-prova': 8, 'b2-trab': 8 })
+    expect(needsFinalExam(comAf, aprovado, 'AVERAGE')).toBe(false)
+  })
+
+  it('uma AF já lançada não tira o aluno da lista de quem precisava dela', () => {
+    // A AF subiu a média final, mas quem decide é a nota dos dois bimestres.
+    const comAfBoa = notas({
+      'b1-prova': 4, 'b1-trab': 4, 'b2-prova': 6, 'b2-trab': 6, 'af': 9,
+    })
+    expect(needsFinalExam(comAf, comAfBoa, 'AVERAGE')).toBe(true)
+  })
+})
 
 describe('calculateGrades — pesos', () => {
   it('aplica o peso de cada atividade dentro do bimestre', () => {
@@ -106,6 +127,24 @@ describe('calculateGrades — avaliação final (AF)', () => {
     const r = calculateGrades(comAf, jaAprovado, 'AVERAGE')
     // A AF (2.0) não pode derrubar quem já passou.
     expect(r.final).toBe(8)
+  })
+
+  it('AF menor que o bimestre mais fraco não mexe na média final', () => {
+    // B1 = 4.0 é o menor. Uma AF de 2.0 pioraria a nota, então não entra.
+    const r = calculateGrades(comAf, [...abaixoDaMedia, { activityId: 'af', value: 2 }], 'AVERAGE')
+    expect(r.afAvg).toBe(2)
+    expect(r.final).toBe(5) // (4 + 6) / 2, igual a antes da AF
+  })
+
+  it('AF igual ao bimestre mais fraco não muda nada', () => {
+    const r = calculateGrades(comAf, [...abaixoDaMedia, { activityId: 'af', value: 4 }], 'AVERAGE')
+    expect(r.final).toBe(5)
+  })
+
+  it('finalBeforeAf ignora a AF mesmo quando ela é aplicada', () => {
+    const r = calculateGrades(comAf, [...abaixoDaMedia, { activityId: 'af', value: 9 }], 'AVERAGE')
+    expect(r.finalBeforeAf).toBe(5)
+    expect(r.final).toBe(7.5)
   })
 
   it('a AF não melhora a nota além do necessário quando ainda assim reprova', () => {
