@@ -13,7 +13,7 @@ import {
   type GradeDraft,
 } from '@/lib/gradeDraft'
 import type { ClassDetail } from '@/lib/types'
-import { calculateGrades, gradeStanding, type GradeEntry, type GradeInput } from '@/lib/grades'
+import { calculateGrades, gradeStanding, PASSING_GRADE, type GradeEntry, type GradeInput } from '@/lib/grades'
 
 type GradesTabProps = {
   classData: ClassDetail
@@ -107,6 +107,8 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
       // arredondar para uma casa mudaria a nota (7,5 com peso 3 = 2,25).
       afAvgComPeso: r.afAvg !== null ? r.afAvg.toFixed(2) : null,
       final: r.final.toFixed(1),
+      /** Só quem está abaixo da média nos dois bimestres faz AF. */
+      precisaDeAf: r.finalBeforeAf < PASSING_GRADE,
     }
   }
 
@@ -503,17 +505,31 @@ export default function GradesTab({ classData, draft, setDraft, pendentes }: Gra
                        -
                     </td>
                   ) : (
-                    afActivities.map((act) => (
-                      <td key={act.id} style={{ padding: '12px', textAlign: 'center', borderRight: '1px solid var(--surface-border)' }}>
-                        <input 
-                          type="number" min="0" max="10" step="0.1"
-                          value={gradesState[enrollment.id]?.[act.id] ?? ''}
-                          onChange={(e) => handleGradeChange(enrollment.id, act.id, e.target.value)}
-                          placeholder="-"
-                          style={estiloDaCelula(enrollment.id, act.id, { width: '60px', textAlign: 'center', padding: '6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#f59e0b' })}
-                        />
-                      </td>
-                    ))
+                    afActivities.map((act) => {
+                      /*
+                        A AF fica liberada só para quem está abaixo da média.
+                        Quem já tem nota de AF lançada continua editável, para
+                        que uma nota antiga nunca fique presa na tela.
+                      */
+                      const temNotaDeAf = typeof gradesState[enrollment.id]?.[act.id] === 'number'
+                      const afBloqueada = !avgs.precisaDeAf && !temNotaDeAf
+
+                      return (
+                        <td key={act.id} style={{ padding: '12px', textAlign: 'center', borderRight: '1px solid var(--surface-border)' }}>
+                          <input 
+                            type="number" min="0" max="10" step="0.1"
+                            value={gradesState[enrollment.id]?.[act.id] ?? ''}
+                            onChange={(e) => handleGradeChange(enrollment.id, act.id, e.target.value)}
+                            placeholder={afBloqueada ? '—' : '-'}
+                            disabled={afBloqueada}
+                            title={afBloqueada ? 'Aluno já está na média: não faz avaliação final' : undefined}
+                            style={estiloDaCelula(enrollment.id, act.id, afBloqueada
+                              ? { width: '60px', textAlign: 'center', padding: '6px', borderRadius: '4px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--surface-border)', color: 'var(--text-secondary)', cursor: 'not-allowed' }
+                              : { width: '60px', textAlign: 'center', padding: '6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.3)', color: '#f59e0b' })}
+                          />
+                        </td>
+                      )
+                    })
                   )}
 
                   {/* Média AF: a nota da AF já com o peso, apenas para leitura. */}

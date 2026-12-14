@@ -41,6 +41,13 @@ export type GradeSummary = {
   afAvg: number | null
   /** Média final, já considerando a substituição pela AF quando aplicável. */
   final: number
+  /**
+   * A média final só com os dois bimestres, antes de qualquer AF.
+   *
+   * É por ela que se decide quem precisa de AF: quem já está na média não faz
+   * avaliação final.
+   */
+  finalBeforeAf: number
 }
 
 /** Nota mínima para aprovação. */
@@ -101,9 +108,15 @@ export function calculateGrades(
   const combine = (first: number, second: number) =>
     method === 'AVERAGE' ? (first + second) / 2 : first + second
 
-  let final = combine(b1Avg, b2Avg)
+  const finalBeforeAf = combine(b1Avg, b2Avg)
+  let final = finalBeforeAf
 
-  if (afAvg !== null && final < PASSING_GRADE) {
+  // A AF só entra quando o aluno está abaixo da média **e** a nota dela é
+  // maior que o bimestre que ela substituiria. Uma AF pior que o bimestre mais
+  // fraco não tira nota de ninguém: a média final fica como estava.
+  const menorBimestre = Math.min(b1Avg, b2Avg)
+
+  if (afAvg !== null && finalBeforeAf < PASSING_GRADE && afAvg > menorBimestre) {
     // Substitui o bimestre de menor nota pela AF.
     final = b1Avg <= b2Avg ? combine(afAvg, b2Avg) : combine(b1Avg, afAvg)
   }
@@ -113,7 +126,22 @@ export function calculateGrades(
     b2Avg: round2(b2Avg),
     afAvg: afAvg !== null ? round2(afAvg) : null,
     final: round2(final),
+    finalBeforeAf: round2(finalBeforeAf),
   }
+}
+
+/**
+ * Este aluno precisa fazer a avaliação final?
+ *
+ * Só quem está abaixo da média somando os dois bimestres. Para quem já passou
+ * a AF não teria efeito nenhum no cálculo, então nem é liberada no diário.
+ */
+export function needsFinalExam(
+  activities: GradedActivity[],
+  grades: GradeEntry[],
+  method: CalculationMethod | string
+): boolean {
+  return calculateGrades(activities, grades, method).finalBeforeAf < PASSING_GRADE
 }
 
 /** O aluno atingiu a média para aprovação? */
